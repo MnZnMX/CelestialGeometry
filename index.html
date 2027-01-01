@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#05070e">
+  <title>星穹几何 · Celestial Geometry</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="stage" class="stage" aria-label="星穹几何动画">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+  </main>
+  <output id="performanceMeter" hidden></output>
+
+  <header class="topbar hud">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <path d="M20 3.8 34.4 12v16L20 36.2 5.6 28V12L20 3.8Z" stroke="currentColor" stroke-width="1.05" stroke-linejoin="round"/>
+        <path d="m5.6 12 14.4 8 14.4-8M20 20v16.2" stroke="currentColor" stroke-width=".85" opacity=".48"/>
+        <circle cx="20" cy="3.8" r="1.5" fill="currentColor" opacity=".8"/>
+      </svg>
+      <div class="brand-copy">
+        <span class="brand-title">星穹几何</span>
+        <span class="brand-sub">CELESTIAL GEOMETRY <i></i> 001</span>
+      </div>
+    </div>
+    <nav class="top-actions" aria-label="窗口操作">
+      <button id="fullscreenBtn" class="icon-button" type="button" aria-label="进入全屏" title="全屏（F）">
+        <svg class="icon-expand" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M8.5 3.5h-5v5M15.5 3.5h5v5M20.5 15.5v5h-5M3.5 15.5v5h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <svg class="icon-collapse" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3.5 8.5h5v-5M20.5 8.5h-5v-5M20.5 15.5h-5v5M3.5 15.5h5v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <button id="settingsBtn" class="icon-button" type="button" aria-label="打开设置" title="设置（ESC）">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 7h8M17 7h3M4 17h3M12 17h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="14.5" cy="7" r="2.4" stroke="currentColor" stroke-width="1.35"/>
+          <circle cx="8.5" cy="17" r="2.4" stroke="currentColor" stroke-width="1.35"/>
+        </svg>
+      </button>
+    </nav>
+  </header>
+
+  <div id="clock" class="clock" aria-label="当前时间">
+    <time id="clockTime" datetime="">--:--</time>
+    <span id="clockPeriod" class="clock-period" hidden></span>
+  </div>
+
+  <button id="nowPlayingHud" class="now-playing hud" type="button" title="打开音乐设置" hidden>
+    <span class="np-disc" aria-hidden="true"><span></span></span>
+    <span class="np-copy">
+      <span class="np-eyebrow">NOW PLAYING</span>
+      <span id="npTitle" class="np-title">—</span>
+    </span>
+    <span id="npBars" class="np-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+  </button>
+
+  <div id="idleHint" class="idle-hint hud" aria-hidden="true">
+    <span class="hint-item"><kbd>ESC</kbd><span>打开设置</span></span>
+    <span class="hint-sep"></span>
+    <span class="hint-item"><kbd>F</kbd><span>全屏</span></span>
+    <span class="hint-sep"></span>
+    <span class="hint-item"><kbd>SPACE</kbd><span>暂停</span></span>
+    <span class="hint-sep"></span>
+    <span class="hint-item"><kbd>滚轮</kbd><span>缩放</span></span>
+    <span class="hint-sep"></span>
+    <span class="hint-item"><kbd>F1</kbd><span>净空界面</span></span>
+  </div>
+
+  <div id="zoomIndicator" class="zoom-indicator" aria-hidden="true">
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <circle cx="8.4" cy="8.4" r="5.1" stroke="currentColor" stroke-width="1.25"/>
+      <path d="m12.2 12.2 4 4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/>
+    </svg>
+    <span class="zoom-label">缩放</span>
+    <span id="zoomValue" class="zoom-value">100%</span>
+  </div>
+
+  <div id="pauseBadge" class="pause-badge" hidden>
+    <span class="pause-dot" aria-hidden="true"></span>
+    <span><b>PAUSED</b><i></i>空格继续</span>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div id="scrim" class="scrim" aria-hidden="true"></div>
+
+  <aside id="settingsPanel" class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true" inert>
+    <div class="panel-aura" aria-hidden="true"></div>
+
+    <header id="panelHead" class="panel-head">
+      <div class="panel-heading">
+        <div class="eyebrow"><span class="eyebrow-line"></span>CELESTIAL GEOMETRY</div>
+        <h1 id="settingsTitle" class="panel-title">星穹设定</h1>
+        <p>让几何、光与声音，回到你喜欢的节奏。</p>
+      </div>
+      <div class="panel-head-tools">
+        <button id="helpBtn" class="icon-button help-button" type="button" aria-label="打开使用说明" aria-controls="helpSheet" aria-expanded="false" title="使用说明">
+          <span aria-hidden="true">?</span>
+        </button>
+        <button id="closeSettingsBtn" class="icon-button close-button" type="button" aria-label="关闭设置" title="关闭（ESC）">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="settingsScroll" class="settings-scroll">
+      <section class="settings-section" aria-labelledby="motionTitle">
+        <div class="section-head">
+          <span class="section-num">01</span>
+          <h2 id="motionTitle" class="section-title">运动方式</h2>
+          <span class="section-en">Motion</span>
+        </div>
+
+        <div class="motion-grid" role="group" aria-label="动画运动方式">
+          <button class="motion-card is-active" type="button" data-motion="tumble" aria-pressed="true">
+            <span class="motion-icon" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <path d="M14 4 23 9.3v9.4L14 24 5 18.7V9.3L14 4Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+                <path d="m5 9.3 9 5.1 9-5.1M14 14.4V24" stroke="currentColor" stroke-width=".9" opacity=".5"/>
+              </svg>
+            </span>
+            <span class="motion-copy"><strong>自由翻滚</strong><small>Tumble</small></span>
+          </button>
+
+          <button class="motion-card" type="button" data-motion="orbit" aria-pressed="false">
+            <span class="motion-icon" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <ellipse cx="14" cy="14" rx="10.5" ry="4.6" transform="rotate(-28 14 14)" stroke="currentColor" stroke-width="1.1"/>
+                <circle cx="14" cy="14" r="3.8" stroke="currentColor" stroke-width="1.2"/>
+                <circle cx="23.2" cy="8.9" r="1.4" fill="currentColor"/>
+              </svg>
+            </span>
+            <span class="motion-copy"><strong>轨道漂流</strong><small>Orbit</small></span>
+          </button>
+
+          <button class="motion-card" type="button" data-motion="pulse" aria-pressed="false">
+            <span class="motion-icon" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <circle cx="14" cy="14" r="3.6" stroke="currentColor" stroke-width="1.2"/>
+                <circle cx="14" cy="14" r="7.4" stroke="currentColor" stroke-width=".9" opacity=".55"/>
+                <circle cx="14" cy="14" r="10.8" stroke="currentColor" stroke-width=".8" opacity=".24"/>
+              </svg>
+            </span>
+            <span class="motion-copy"><strong>呼吸脉动</strong><small>Pulse</small></span>
+          </button>
+
+          <button class="motion-card" type="button" data-motion="sway" aria-pressed="false">
+            <span class="motion-icon" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <path d="M5 22c.6-7.8 4-12 9-12s8.4 4.2 9 12" stroke="currentColor" stroke-width="1.1" opacity=".55"/>
+                <path d="M14 4.5v10.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                <circle cx="14" cy="16.4" r="2" fill="currentColor"/>
+                <path d="M4.5 22h19" stroke="currentColor" stroke-width=".9" opacity=".45"/>
+              </svg>
+            </span>
+            <span class="motion-copy"><strong>潮汐摆动</strong><small>Sway</small></span>
+          </button>
+        </div>
+
+        <div class="speed-block">
+          <div class="control-row">
+            <label class="control-label" for="speedRange">动画速度</label>
+            <span id="speedValue" class="control-value">1.0×</span>
+          </div>
+          <input id="speedRange" class="range" type="range" min="0.1" max="5" step="0.05" value="1">
+          <div class="range-labels"><span>静谧</span><span>湍流</span></div>
+        </div>
+
+        <div class="amplitude-block">
+          <div class="control-row">
+            <label class="control-label" for="amplitudeRange">运动幅度</label>
+            <span id="amplitudeValue" class="control-value">1.0×</span>
+          </div>
+          <input id="amplitudeRange" class="range" type="range" min="0" max="4" step="0.05" value="1">
+          <div class="range-labels"><span>收敛</span><span>舒展</span></div>
+          <p class="control-caption">控制漂移距离、呼吸与脉动的幅度；基础转速由动画速度决定。</p>
+        </div>
+      </section>
+
+      <section class="settings-section" aria-labelledby="shapeTitle">
+        <div class="section-head">
+          <span class="section-num">02</span>
+          <h2 id="shapeTitle" class="section-title">形状主体</h2>
+          <span class="section-en">Form</span>
+        </div>
+
+        <div class="shape-grid" role="group" aria-label="几何体预设">
+          <button class="shape-card is-active" type="button" data-shape="cube" aria-pressed="true">
+            <span class="shape-icon" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <path d="M14 3.8 23.4 9.2v9.6L14 24.2 4.6 18.8V9.2L14 3.8Z" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/>
+                <path d="m4.6 9.2 9.4 5.3 9.4-5.3M14 14.5v9.7" stroke="currentColor" stroke-width=".8" opacity=".42"/>
+              </svg>
+            </span>
+            <span class="shape-label">立方体<small>Cube</small></span>
+          </button>
+
+          <button class="shape-card" type="button" data-shape="octa" aria-pressed="false">
+            <span class="shape-icon" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <path d="M14 3.2 24.1 14 14 24.8 3.9 14 14 3.2Z" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/>
+                <path d="M3.9 14h20.2M14 3.2v21.6" stroke="currentColor" stroke-width=".8" opacity=".4"/>
+              </svg>
+            </span>
+            <span class="shape-label">八面体<small>Octahedron</small></span>
+          </button>
+
+          <button class="shape-card" type="button" data-shape="icosa" aria-pressed="false">
+            <span class="shape-icon" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <path d="M14 3.1 23.6 8.6v10.8L14 24.9 4.4 19.4V8.6L14 3.1Z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
+                <path d="M14 3.1v8.7M4.4 8.6l9.6 3.2 9.6-3.2M8.8 21.5 14 12l5.2 9.5" stroke="currentColor" stroke-width=".75" opacity=".42"/>
+              </svg>
+            </span>
+            <span class="shape-label">二十面体<small>Icosahedron</small></span>
+          </button>
+
+          <button class="shape-card" type="button" data-shape="dodeca" aria-pressed="false">
+            <span class="shape-icon" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <path d="M14 3 24 10.2l-3.8 11.9H7.8L4 10.2 14 3Z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
+                <path d="m14 8.9 5 3.6-1.9 5.8h-6.2L9 12.5l5-3.6Z" stroke="currentColor" stroke-width=".75" opacity=".42"/>
+              </svg>
+            </span>
+            <span class="shape-label">十二面体<small>Dodecahedron</small></span>
+          </button>
+        </div>
+
+        <div class="transparency-block">
+          <div class="control-row">
+            <label class="control-label" for="transparencyRange">立方体透明度</label>
+            <span id="transparencyValue" class="control-value">0%</span>
+          </div>
+          <input id="transparencyRange" class="range" type="range" min="0" max="100" step="1" value="0" aria-describedby="transparencyCaption">
+          <div class="range-labels"><span>清晰</span><span>隐去</span></div>
+          <p id="transparencyCaption" class="control-caption">0% 保留现有玻璃质感；向右会同时淡化玻璃面、线框与顶点。</p>
+        </div>
+
+        <div id="customShell" class="custom-shell">
+          <button id="customToggle" class="custom-toggle" type="button" aria-expanded="false" aria-controls="customBody">
+            <span class="custom-title">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 2.8 21 8v8l-9 5.2L3 16V8l9-5.2Z" stroke="currentColor" stroke-width="1" stroke-linejoin="round" opacity=".8"/>
+                <circle cx="12" cy="2.8" r="1.15" fill="currentColor"/><circle cx="21" cy="8" r="1.15" fill="currentColor"/>
+                <circle cx="21" cy="16" r="1.15" fill="currentColor"/><circle cx="12" cy="21.2" r="1.15" fill="currentColor"/>
+                <circle cx="3" cy="16" r="1.15" fill="currentColor"/><circle cx="3" cy="8" r="1.15" fill="currentColor"/>
+              </svg>
+              <span>自定义坐标</span>
+              <span class="custom-tag">Points</span>
+            </span>
+            <svg class="custom-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="m6 8 4 4 4-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+
+          <div id="customBody" class="custom-body" inert>
+            <div class="custom-body-inner">
+              <p class="field-hint">每行一个顶点 <code>x, y, z</code>；也可用分号分隔或粘贴坐标数组。生成时会自动计算凸包、居中并缩放到画面。</p>
+              <textarea id="customPoints" class="point-input" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="自定义几何体顶点坐标"></textarea>
+              <div class="custom-toolbar">
+                <button id="loadSampleBtn" class="mini-ghost" type="button">填入示例</button>
+                <span id="customStatus" class="custom-status" role="status" aria-live="polite">4–96 个点 · 自动凸包</span>
+                <button id="applyCustomBtn" class="mini-primary" type="button">生成几何体</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-section" aria-labelledby="paletteTitle">
+        <div class="section-head">
+          <span class="section-num">03</span>
+          <h2 id="paletteTitle" class="section-title">光色与场景</h2>
+          <span class="section-en">Atmosphere</span>
+        </div>
+
+        <div class="theme-grid" role="group" aria-label="预设配色">
+          <button class="theme-card is-active" type="button" data-theme="midnight" aria-pressed="true">
+            <span class="theme-preview" style="--c1:#9db8ff;--c2:#c7a7ff;--cbg:#070b16" aria-hidden="true"></span>
+            <span class="theme-label">星夜<small>Midnight</small></span>
+            <span class="theme-check" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="m3 7.2 2.4 2.4L11 4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          </button>
+          <button class="theme-card" type="button" data-theme="aurora" aria-pressed="false">
+            <span class="theme-preview" style="--c1:#77efd2;--c2:#8aa8ff;--cbg:#031012" aria-hidden="true"></span>
+            <span class="theme-label">极光<small>Aurora</small></span>
+            <span class="theme-check" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="m3 7.2 2.4 2.4L11 4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          </button>
+          <button class="theme-card" type="button" data-theme="nebula" aria-pressed="false">
+            <span class="theme-preview" style="--c1:#ff9ec9;--c2:#a58bff;--cbg:#100713" aria-hidden="true"></span>
+            <span class="theme-label">玫瑰星云<small>Nebula</small></span>
+            <span class="theme-check" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="m3 7.2 2.4 2.4L11 4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          </button>
+          <button class="theme-card" type="button" data-theme="ember" aria-pressed="false">
+            <span class="theme-preview" style="--c1:#f3c985;--c2:#ff9073;--cbg:#100b05" aria-hidden="true"></span>
+            <span class="theme-label">暮金<small>Ember</small></span>
+            <span class="theme-check" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="m3 7.2 2.4 2.4L11 4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          </button>
+        </div>
+
+        <div class="color-grid" aria-label="自定义颜色">
+          <label class="color-control">
+            <span class="color-well" id="bgColorWell"><input id="bgColor" type="color" value="#05070e" aria-label="背景颜色"></span>
+            <span class="color-meta"><span>背景</span><small id="bgColorHex">#05070E</small></span>
+          </label>
+          <label class="color-control">
+            <span class="color-well" id="accentColorWell"><input id="accentColor" type="color" value="#9db8ff" aria-label="主光颜色"></span>
+            <span class="color-meta"><span>主光</span><small id="accentColorHex">#9DB8FF</small></span>
+          </label>
+          <label class="color-control">
+            <span class="color-well" id="secondaryColorWell"><input id="secondaryColor" type="color" value="#c7a7ff" aria-label="辅光颜色"></span>
+            <span class="color-meta"><span>辅光</span><small id="secondaryColorHex">#C7A7FF</small></span>
+          </label>
+        </div>
+
+        <label class="gradient-option">
+          <span class="gradient-preview" aria-hidden="true"><i></i></span>
+          <span class="gradient-copy">
+            <span class="option-label">图案颜色渐变</span>
+            <small>主光与辅光在几何线条和玻璃表面上缓慢流动</small>
+          </span>
+          <span class="switch">
+            <input id="gradientToggle" type="checkbox" checked aria-label="图案颜色渐变">
+            <span class="switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <div class="backdrop-block">
+          <div class="control-row">
+            <span class="control-label">背景视角</span>
+            <span id="backdropValue" class="control-value">星海</span>
+          </div>
+          <div class="backdrop-options" role="group" aria-label="背景视角">
+            <button class="backdrop-card is-active" type="button" data-backdrop="cosmos" aria-pressed="true">
+              <span class="backdrop-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M12 2.6v2.7M12 18.7v2.7M2.6 12h2.7M18.7 12h2.7M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9" stroke="currentColor" stroke-width=".8" stroke-linecap="round" opacity=".55"/>
+                  <circle cx="12" cy="12" r="3.15" stroke="currentColor" stroke-width="1.05"/>
+                  <circle cx="12" cy="12" r="1" fill="currentColor"/>
+                </svg>
+              </span>
+              <span class="backdrop-copy"><strong>星海</strong><small>Cosmos</small></span>
+            </button>
+
+            <button class="backdrop-card" type="button" data-backdrop="orbit" aria-pressed="false">
+              <span class="backdrop-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="14.2" r="7.4" stroke="currentColor" stroke-width="1.05"/>
+                  <path d="M4.9 11.8c4.7 1.7 9.5 1.7 14.2 0" stroke="currentColor" stroke-width=".75" opacity=".55"/>
+                  <path d="M6.6 8.3c3.3 1.5 7.5 1.5 10.8 0" stroke="currentColor" stroke-width=".7" opacity=".3"/>
+                  <path d="M4.3 4.8h4.2M6.4 2.7v4.2" stroke="currentColor" stroke-width=".8" stroke-linecap="round" opacity=".65"/>
+                </svg>
+              </span>
+              <span class="backdrop-copy"><strong>近地轨道</strong><small>Low Orbit</small></span>
+            </button>
+
+            <button class="backdrop-card" type="button" data-backdrop="moon" aria-pressed="false">
+              <span class="backdrop-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="9.8" cy="12" r="4.7" stroke="currentColor" stroke-width="1.05"/>
+                  <circle cx="14.2" cy="13.3" r="5.55" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width=".95"/>
+                  <path d="M9.8 4.8v2.1M3.1 12h2.1M4.8 7l1.5 1.5M14.8 7l-1.5 1.5" stroke="currentColor" stroke-width=".7" stroke-linecap="round" opacity=".55"/>
+                </svg>
+              </span>
+              <span class="backdrop-copy"><strong>月面日食</strong><small>Lunar Eclipse</small></span>
+            </button>
+          </div>
+          <p id="backdropNote" class="control-caption">星海场景可继续调节下方的巨型天体特效。</p>
+        </div>
+
+        <div id="cosmosBlock" class="cosmos-block">
+          <div class="control-row">
+            <label class="control-label" for="cosmosRange">背景特效程度</label>
+            <span id="cosmosValue" class="control-value">40%</span>
+          </div>
+          <input id="cosmosRange" class="range" type="range" min="0" max="100" step="1" value="40" aria-describedby="cosmosCaption">
+          <div class="range-labels"><span>宁静简约</span><span>广大宏伟</span></div>
+          <p id="cosmosCaption" class="control-caption">中段是占据大半画面的巨型环行星；约 70% 后行星退场，由更大的黑洞吸积盘接手，二者不会同时出现。</p>
+        </div>
+      </section>
+
+      <section id="musicSection" class="settings-section" aria-labelledby="musicTitle">
+        <div class="section-head">
+          <span class="section-num">04</span>
+          <h2 id="musicTitle" class="section-title">本地音乐</h2>
+          <span class="section-en">Audio</span>
+        </div>
+
+        <div id="musicDrop" class="music-drop">
+          <input id="audioInput" type="file" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.webm" multiple hidden>
+          <span class="music-drop-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M9 18V6.5l10-2v11.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="6.4" cy="18" r="2.6" stroke="currentColor" stroke-width="1.2"/>
+              <circle cx="16.4" cy="15.7" r="2.6" stroke="currentColor" stroke-width="1.2"/>
+            </svg>
+          </span>
+          <span class="music-drop-copy">
+            <strong>把喜欢的音乐带进星海</strong>
+            <span>选择文件，或直接拖入这里 <i>MP3 · WAV · FLAC · M4A</i></span>
+          </span>
+          <button id="chooseMusicBtn" class="mini-ghost choose-music" type="button">浏览</button>
+        </div>
+        <p id="musicStorageHint" class="music-storage-hint" role="status" aria-live="polite">音乐会自动保存在本机</p>
+
+        <div id="player" class="player" hidden>
+          <div class="player-head">
+            <span id="trackArt" class="track-art" aria-hidden="true"><span></span></span>
+            <span class="track-copy">
+              <span class="track-eyebrow">NOW PLAYING</span>
+              <strong id="trackTitle" class="track-title">—</strong>
+            </span>
+            <span id="trackIndex" class="track-index">01 / 01</span>
+          </div>
+
+          <div class="seek-block">
+            <input id="seekRange" class="range range-small" type="range" min="0" max="1000" step="1" value="0" aria-label="播放进度">
+            <div class="seek-times"><span id="elapsedTime">0:00</span><span id="totalTime">0:00</span></div>
+          </div>
+
+          <div class="transport">
+            <button id="prevBtn" class="transport-btn" type="button" aria-label="上一首">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 5.5 8 12l10 6.5V5.5Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M6 5.5v13" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
+            </button>
+            <button id="playBtn" class="play-btn" type="button" aria-label="播放">
+              <svg class="icon-play" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 5.8 18.2 12 9 18.2V5.8Z" fill="currentColor"/></svg>
+              <svg class="icon-pause" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8.2 5.5h2.6v13H8.2zM13.2 5.5h2.6v13h-2.6z" fill="currentColor"/></svg>
+            </button>
+            <button id="nextBtn" class="transport-btn" type="button" aria-label="下一首">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 5.5 16 12 6 18.5V5.5Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M18 5.5v13" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+
+          <div class="playlist-head"><span>播放列表</span><span id="playlistCount">0 首</span></div>
+          <div id="playlist" class="playlist" aria-label="本地音乐播放列表"></div>
+
+          <div class="music-settings">
+            <div class="option-row">
+              <span class="option-label">音量</span>
+              <div class="volume-control">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9v6h3.5L13 18.5v-13L8.5 9H5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M16 9.2a4 4 0 0 1 0 5.6M18.5 6.8a7.4 7.4 0 0 1 0 10.4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+                <input id="volumeRange" class="range range-small" type="range" min="0" max="100" step="1" value="55" aria-label="音量">
+                <span id="volumeValue" class="option-value">55%</span>
+              </div>
+            </div>
+
+            <div class="option-row">
+              <span class="option-label">播放顺序</span>
+              <div class="segmented" role="group" aria-label="播放顺序">
+                <button type="button" data-loop="list" class="is-active" aria-pressed="true">列表</button>
+                <button type="button" data-loop="one" aria-pressed="false">单曲</button>
+                <button type="button" data-loop="none" aria-pressed="false">单次</button>
+              </div>
+            </div>
+
+            <label class="option-row option-switch">
+              <span class="option-switch-copy">
+                <span class="option-label">随音乐律动</span>
+                <small>低音让星尘、光晕与几何体轻轻呼吸</small>
+              </span>
+              <span class="switch">
+                <input id="reactiveToggle" type="checkbox" checked aria-label="随音乐律动">
+                <span class="switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-section" aria-labelledby="displayTitle">
+        <div class="section-head">
+          <span class="section-num">05</span>
+          <h2 id="displayTitle" class="section-title">屏幕体验</h2>
+          <span class="section-en">Display</span>
+        </div>
+
+        <label class="screen-awake-option">
+          <span class="screen-awake-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none">
+              <rect x="4.2" y="5" width="19.6" height="13.6" rx="2" stroke="currentColor" stroke-width="1.1"/>
+              <path d="M10.5 23h7M14 18.6V23" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+              <path d="M21.3 2.2v3.1M19.75 3.75h3.1" stroke="currentColor" stroke-width=".9" stroke-linecap="round" opacity=".72"/>
+            </svg>
+          </span>
+          <span class="screen-awake-copy">
+            <span class="option-label">防息屏</span>
+            <small id="wakeLockHint" role="status" aria-live="polite">阻止系统在你观看时自动关闭显示器</small>
+          </span>
+          <span class="switch">
+            <input id="keepAwakeToggle" type="checkbox" checked aria-label="防息屏">
+            <span class="switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <div class="clock-option">
+          <span class="screen-awake-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none">
+              <circle cx="14" cy="14" r="8.2" stroke="currentColor" stroke-width="1.05"/>
+              <path d="M14 8.8v5.6l3.5 2.1" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M23.6 5.2v3.1M22.05 6.75h3.1" stroke="currentColor" stroke-width=".9" stroke-linecap="round" opacity=".72"/>
+            </svg>
+          </span>
+          <span class="screen-awake-copy">
+            <span class="option-label">时间制式</span>
+            <small>顶部小时钟使用 12 或 24 小时显示</small>
+          </span>
+          <div class="clock-format-switch" role="group" aria-label="时间制式">
+            <button class="clock-format-btn" type="button" data-clock-format="12h" aria-pressed="false">12h</button>
+            <button class="clock-format-btn is-active" type="button" data-clock-format="24h" aria-pressed="true">24h</button>
+          </div>
+        </div>
+      </section>
+      <section class="settings-section" aria-labelledby="qualityTitle">
+        <div class="section-head"><span class="section-num">06</span>
+          <h2 id="qualityTitle" class="section-title">画质与性能</h2>
+          <span class="section-en">Graphics</span>
+        </div>
+        <div id="qualityControls"></div>
+        <p id="rendererInfo"></p>
+        <p class="qualityNote">手动调整会自动保存。切换画质预设会重新设置帧率、倍率、纹理、辉光和星尘密度。</p>
+      </section>
+    </div>
+
+    <footer id="panelFoot" class="panel-foot">
+      <button id="resetSettingsBtn" class="reset-button" type="button">恢复默认</button>
+      <span class="foot-hint"><kbd>ESC</kbd> 关闭</span>
+      <button id="doneSettingsBtn" class="done-button" type="button">
+        继续观看
+        <svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3 9h11M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </footer>
+
+    <section id="helpSheet" class="help-sheet" role="region" aria-labelledby="helpTitle" aria-hidden="true" inert>
+      <header class="panel-head help-head">
+        <div class="panel-heading">
+          <div class="eyebrow"><span class="eyebrow-line"></span>FIELD NOTES / 使用说明</div>
+          <h2 id="helpTitle" class="panel-title">一页看懂星穹</h2>
+          <p>快捷键、场景、形状与屏幕。</p>
+        </div>
+        <button id="closeHelpBtn" class="icon-button close-button" type="button" aria-label="关闭使用说明" title="返回设置">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </header>
+
+      <div class="help-scroll">
+        <div class="help-block">
+          <div class="help-label">快捷方式<span>Keys</span></div>
+          <div class="help-keys">
+            <div class="help-key"><kbd>ESC</kbd><span>打开或关闭设置</span></div>
+            <div class="help-key"><kbd>F1</kbd><span>隐藏或恢复全部界面</span></div>
+            <div class="help-key"><kbd>F3</kbd><span>显示或隐藏性能监视器</span></div>
+            <div class="help-key"><kbd>F</kbd><span>进入或退出全屏</span></div>
+            <div class="help-key"><kbd>SPACE</kbd><span>暂停或继续动画</span></div>
+            <div class="help-key"><kbd>滚轮</kbd><span>缩放图案视角（55%–220%，恢复默认可回到 100%）</span></div>
+          </div>
+        </div>
+
+        <div class="help-block">
+          <div class="help-label">画质与性能<span>Graphics</span></div>
+          <p>全屏建议从「均衡」开始。第 06 区可单独调整前景、背景帧率和纹理。长时间观看可选节能。F3 显示绘制频率和背景分辨率，显卡偏好由系统决定。</p>
+          <p>自动降帧开启时，45 秒无操作后前景最高 30 FPS，背景最高 10 FPS。关闭空闲降帧可保留观赏帧率。</p>
+        </div>
+        <div class="help-block">
+          <div class="help-label">观看方式<span>View</span></div>
+          <p>「动画速度」可在 <code>0.1×–5×</code> 之间调整旋转节奏；「运动幅度」可在 <code>0×–4×</code> 之间调整星体漂移、呼吸和脉动的距离。</p>
+          <p>「立方体透明度」0% 保留现有玻璃质感，100% 会将玻璃面、线框与顶点完全隐去。</p>
+          <p>开启「图案颜色渐变」后，主光与辅光会在几何体的线条和玻璃面上缓慢过渡。</p>
+        </div>
+
+        <div class="help-block">
+          <div class="help-label">场景与屏幕<span>Scenes</span></div>
+          <p>「背景视角」可切换星海、近地轨道与月面日食。近地轨道会俯瞰地球；月面日食会从全食缓慢过渡到偏食，再回到全食。</p>
+          <p>星海场景中的「背景特效程度」会依次带来两种巨型天体：中段是占据大半画面的环行星；约 70% 后行星退场，由更大的黑洞吸积盘接手。二者不会同时出现。</p>
+          <p>顶部的迷你时钟显示本地时间；「屏幕体验」中可切换 12/24 小时制。它在空闲时仍会保留，按 F1 会随全部界面一起隐藏。</p>
+          <p>「防息屏」会在窗口可见时请求系统保持屏幕常亮；如果浏览器或系统拒绝，设置项下方会显示状态，点击窗口后会再次尝试。</p>
+        </div>
+
+        <div class="help-block">
+          <div class="help-label">自定义形状<span>Form</span></div>
+          <p>输入 4–96 个点，每行一个 <code>x, y, z</code>。程序会自动计算凸包、居中并缩放；内部点会被忽略。</p>
+          <pre class="help-sample">0, 1.8, 0
+1.6, -0.7, 0
+-0.8, -0.7, 1.386
+-0.8, -0.7, -1.386
+0, -1.8, 0</pre>
+        </div>
+
+        <div class="help-block">
+          <div class="help-label">本地声音<span>Audio</span></div>
+          <p>选择本机音频后，可控制播放、进度、音量与顺序。音乐与播放列表会自动保存在浏览器本机，关闭窗口后再次打开仍会恢复；恢复后默认暂停。音乐不会被上传。</p>
+          <p>播放列表中每首音乐右侧的 × 会在移除它的同时删除本机的保存副本。清除浏览器站点数据也会移除这些音乐。</p>
+        </div>
+
+        <p class="help-note">除音乐文件外，所有设置都会自动保存在本机。</p>
+      </div>
+
+      <footer class="panel-foot help-foot">
+        <span class="foot-hint"><kbd>ESC</kbd> 返回设置</span>
+        <button id="helpDoneBtn" class="done-button" type="button">
+          知道了
+          <svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3 9h11M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </footer>
+    </section>
+  </aside>
+
+  <script src="noise.js"></script>
+  <script src="sky.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

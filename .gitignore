@@ -1,0 +1,5 @@
+# Local test and temporary files
+.test*/
+*.log
+Thumbs.db
+Desktop.ini
